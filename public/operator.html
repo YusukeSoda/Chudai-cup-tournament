@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>運営画面 | 中大杯</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- フォントの読み込みは待たない（インターネットにつながらない会場でも、すぐ表示する。届いたら切り替わる） -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/operator.css">
+</head>
+<body>
+<header class="top" id="top"></header>
+<section class="dispbar" id="dispbar"></section>
+<main class="main" id="main"><p class="loading">サーバーに接続しています…</p></main>
+<details class="settings" id="settings">
+  <summary>設定・バックアップ・やり直し</summary>
+  <div id="settings-body"></div>
+</details>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="import-file" accept="application/json,.json" hidden>
+<script type="module" src="js/operator.js"></script>
+</body>
+</html>

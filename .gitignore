@@ -1,0 +1,10 @@
+# 大会の記録（サーバーが自動で作る。出場者の名前などが入るので Git には入れない）
+data/
+
+# Python が自動で作るファイル
+__pycache__/
+*.pyc
+
+# Windows・OneDrive が自動で作るファイル
+Thumbs.db
+desktop.ini

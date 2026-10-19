@@ -1,0 +1,7 @@
+# 改行は Git の中では LF にそろえる（取り出すときは、それぞれのパソコンに合わせる）
+* text=auto
+
+# 起動用の .bat は Shift-JIS・CRLF のまま、1バイトも変えない（変わると Windows で動かなくなる）
+*.bat -text
+
+*.zip binary

@@ -1,0 +1,241 @@
+/* 中大杯 プロジェクター表示（1920×1080 を基準に、画面サイズに合わせて拡大縮小） */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#000;overflow:hidden;font-family:"Noto Sans JP","BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;font-feature-settings:"palt";-webkit-font-smoothing:antialiased}
+body.hide-cursor{cursor:none}
+.num{font-family:"Barlow Condensed","Bahnschrift Condensed","Bahnschrift","Arial Narrow",sans-serif;font-feature-settings:normal}
+
+#stage{
+  --bg:#0f0f12; --surface:#17171c; --line:#2a2a31; --text:#f3f1ec; --muted:#9b978f; --dim:#5b5852;
+  --accent:#ffd21f; --accent-text:#ffd21f; --accent-tint:rgba(255,210,31,.14); --on-accent:#141414;
+  --red:#ef3b3f; --blue:#3384ff;
+  position:absolute;left:50%;top:50%;width:1920px;height:1080px;
+  transform:translate(-50%,-50%) scale(var(--s,.5));
+  background:var(--bg);color:var(--text);overflow:hidden;
+}
+/* 明るい会場向け（プロジェクターで黒が白っぽく浮く場合用） */
+#stage[data-theme="light"]{
+  --bg:#f3f2ee; --surface:#ffffff; --line:#d9d6ce; --text:#141416; --muted:#6b6862; --dim:#aaa69e;
+  --accent:#f2c200; --accent-text:#8a6d00; --accent-tint:rgba(242,194,0,.22); --on-accent:#141414;
+  --red:#d62f33; --blue:#1f66e0;
+}
+
+.screen{position:absolute;inset:0;display:none}
+#stage[data-screen="idle"] #screen-idle,
+#stage[data-screen="entries"] #screen-entries,
+#stage[data-screen="schedule"] #screen-schedule,
+#stage[data-screen="standings"] #screen-standings,
+#stage[data-screen="bracket"] #screen-bracket,
+#stage[data-screen="champion"] #screen-champion{display:grid}
+
+/* 長い名前を横に縮めるための箱（display.js の fitText） */
+.fit{display:inline-block;white-space:nowrap;transform-origin:left center}
+.fit.two{white-space:normal;word-break:auto-phrase;text-wrap:balance;line-height:1.08;vertical-align:middle}
+
+/* ===== LIVE（試合中）＝実線の枠と薄い背景が点滅 ／ NEXT（次の試合）＝点線の枠がゆっくり点滅 ===== */
+.live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;animation:blink 1s infinite}
+.m.live,.bm.live{outline:3px solid var(--accent);outline-offset:-3px;animation:liveBlink 1.2s ease-in-out infinite}
+.m.next,.bm.next{outline:2px dashed var(--accent);outline-offset:-2px;animation:nextBlink 1.6s ease-in-out infinite}
+
+/* ===== 共通：上の帯 ===== */
+/* 列の幅は画面の幅まで（長い大会名などで中身が広がっても、右側の欄が画面の外に押し出されないように） */
+.overview,.entries-screen{grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);gap:28px;padding:36px 48px 40px}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+/* 大会名は、長いときは display.js の fitText で文字を細く・小さくして収める */
+.hd-title{flex:0 1 auto;min-width:0;overflow:hidden;font-size:58px;font-weight:900;line-height:1;letter-spacing:.06em;white-space:nowrap}
+.hd-title small{margin-right:16px;font-size:22px;font-weight:700;letter-spacing:.12em;color:var(--muted)}
+.steps{display:flex;gap:34px;list-style:none;font-size:21px;font-weight:700;color:var(--dim);white-space:nowrap}
+.steps li{padding-bottom:10px;border-bottom:3px solid transparent}
+.steps li.done{color:var(--muted)}
+.steps li.cur{color:var(--text);border-bottom-color:var(--accent)}
+.hd-right{display:flex;align-items:flex-end;gap:44px}
+.prog{font-size:18px;font-weight:700;color:var(--muted);text-align:right;white-space:nowrap}
+.prog b{font-size:40px;font-weight:600;color:var(--text);margin-right:4px}
+.prog .num{font-size:24px}
+.prog i{display:block;width:170px;height:3px;margin-top:8px;margin-left:auto;background:linear-gradient(90deg,var(--accent) var(--p),var(--line) var(--p))}
+.clock{font-size:66px;font-weight:500;line-height:.85;font-variant-numeric:tabular-nums}
+
+.body{display:grid;grid-template-columns:minmax(0,1fr) 540px;min-height:0}
+.mainsec{display:flex;flex-direction:column;min-width:0;min-height:0;padding-right:40px}
+.side{display:flex;flex-direction:column;gap:28px;min-height:0;padding-left:40px;border-left:1px solid var(--line)}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex:none;margin-bottom:16px}
+.sec-head h2{display:flex;align-items:baseline;gap:18px;font-size:30px;font-weight:900;letter-spacing:.08em;white-space:nowrap}
+.sec-head h2 small{font-size:24px;font-weight:500;letter-spacing:.02em;color:var(--muted)}
+.sec-note{font-size:15px;font-weight:500;line-height:1.55;color:var(--muted);text-align:right;white-space:nowrap}
+.empty{flex:1;display:grid;place-items:center;padding:40px;border:1px dashed var(--line);font-size:28px;font-weight:700;line-height:1.7;color:var(--muted);text-align:center}
+
+/* 右側：試合中 */
+.p-now,.p-next{position:relative;padding:22px 26px 24px}
+.p-now{border:3px solid var(--accent);animation:frameBlink 1.2s ease-in-out infinite}
+.p-next{flex:1;min-height:0;border:2px dashed var(--accent);animation:frameBlink 1.6s ease-in-out infinite}
+.p-now.quiet,.p-next.quiet{border:2px solid var(--line);animation:none}
+.p-next.quiet{flex:none}
+.p-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
+.p-tag{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:700;line-height:1;letter-spacing:.18em;color:var(--accent-text)}
+.quiet .p-tag{color:var(--muted)}
+.p-tag .live-dot{width:12px;height:12px}
+.p-meta{text-align:right;line-height:1.35}
+.p-meta b{display:block;font-size:22px;font-weight:700}
+.p-meta span{font-size:15px;font-weight:500;color:var(--muted)}
+.p-msg{font-size:20px;font-weight:700;line-height:1.6;color:var(--muted)}
+.p-msg b{display:block;margin-bottom:6px;font-size:32px;font-weight:900;color:var(--text)}
+.fx{display:flex;align-items:center;gap:16px;min-height:70px;padding-left:20px;border-left:8px solid var(--red)}
+.fx.blue{border-left-color:var(--blue)}
+.fx-name{flex:1;min-width:0;font-size:50px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden}
+.fx-vs{padding:10px 0 10px 28px;font-size:20px;font-weight:600;letter-spacing:.3em;color:var(--muted)}
+.pts{display:flex;gap:8px;flex:none}
+.pts i{width:18px;height:18px;border:2px solid currentColor}
+.pts i.on{background:currentColor}
+.fx.red .pts{color:var(--red)} .fx.blue .pts{color:var(--blue)}
+
+/* 右側：次の試合 */
+.nx{padding-left:18px;border-left:6px solid var(--red);font-size:36px;font-weight:900;line-height:1.3;white-space:nowrap;overflow:hidden}
+.nx.blue{margin-top:8px;border-left-color:var(--blue)}
+.tbd{color:var(--dim);font-weight:500}
+.ready{margin-top:16px;font-size:17px;font-weight:700;letter-spacing:.04em;color:var(--accent-text)}
+.later{margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
+.later h3{margin-bottom:4px;font-size:14px;font-weight:700;letter-spacing:.14em;color:var(--muted)}
+.later ol{list-style:none}
+.later li{display:flex;align-items:baseline;gap:14px;padding:7px 0;font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden}
+.later li+li{border-top:1px solid var(--line)}
+.later .no{flex:none;width:128px;font-size:15px;color:var(--muted)}
+.later .names{flex:1;min-width:0;overflow:hidden}
+.later .names i{margin:0 10px;font-family:"Barlow Condensed",sans-serif;font-size:16px;font-style:normal;font-weight:500;color:var(--muted)}
+
+/* ===== 出場ロボット ===== */
+.ent{display:flex;flex-direction:column;min-height:0}
+.ent-head{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;flex:none;margin-bottom:22px}
+.ent-head h2{display:flex;align-items:baseline;gap:6px;font-size:30px;font-weight:900;letter-spacing:.08em;white-space:nowrap}
+.ent-head h2 b{margin:0 6px 0 18px;font-size:60px;font-weight:600;line-height:.8;color:var(--accent-text)}
+.ent-note{font-size:18px;font-weight:500;line-height:1.6;color:var(--muted);text-align:right}
+.ent-grid{flex:1;min-height:0;display:grid;grid-auto-flow:column;gap:0 44px;list-style:none}
+.ent-grid li{display:flex;align-items:center;gap:18px;min-width:0;border-bottom:1px solid var(--line);font-size:var(--efs,34px);font-weight:700}
+.ent-grid li .num{flex:none;width:44px;font-size:24px;font-weight:600;color:var(--muted)}
+.ent-grid li b{min-width:0;font-weight:700;white-space:nowrap;overflow:hidden}
+
+/* ===== 予選 対戦表（巡ごとに全試合） ===== */
+.sched{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:0 32px}
+.turn{display:grid;align-content:start;min-height:0}
+.turn-h{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;letter-spacing:.14em;color:var(--muted);border-bottom:2px solid var(--line)}
+.turn-h.cur{color:var(--text);border-bottom-color:var(--text)}
+.m{position:relative;display:grid;grid-template-columns:108px minmax(0,1fr);align-items:center;padding-right:12px;border-bottom:1px solid var(--line);min-height:0}
+.m-no{display:flex;flex-direction:column;gap:4px;padding-left:4px}
+.m-no b{display:flex;align-items:baseline;gap:2px;font-size:28px;font-weight:600;line-height:1;color:var(--muted);white-space:nowrap}
+.m-no b small{font-size:16px;font-weight:700}
+.m-no>span{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--dim);white-space:nowrap}
+.m-names{display:flex;flex-direction:column;gap:4px;min-width:0}
+.m-name,.m-side{display:flex;align-items:center;gap:12px;min-width:0;font-size:var(--fs,26px);font-weight:700;line-height:1.25}
+.m-name::before,.m-side::before{content:"";flex:none;width:4px;height:.85em;background:var(--red)}
+.m-name.blue::before,.m-side.blue::before{background:var(--blue)}
+.m-name span,.m-side span{min-width:0;white-space:nowrap;overflow:hidden}
+.m-name em,.m-side em{flex:none;font-size:13px;font-style:normal;font-weight:700;letter-spacing:.1em;color:var(--muted)}
+.m-name.w em,.m-side.w em{color:var(--text)}
+.m-name.l,.m-side.l{color:var(--dim)}
+.m-name.d,.m-side.d{color:var(--muted)}
+.m-tag{position:absolute;top:8px;right:10px;display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;letter-spacing:.16em;color:var(--accent-text)}
+/* 1列に11試合以上並ぶときは1試合を1行で */
+.m.one{grid-template-columns:84px minmax(0,1fr)}
+.m.one .m-no>span{display:none}
+.m.one .m-no b{font-size:22px}
+.m.one .m-no b small{font-size:13px}
+.m.one .m-tag{top:2px;right:6px;font-size:12px}
+.m-line{display:flex;align-items:center;min-width:0}
+.m-side{flex:1;gap:8px}
+.m-vs{flex:none;padding:0 8px;font-size:13px;font-weight:700;color:var(--muted)}
+
+/* ===== 予選 順位表（ブロックごと） ===== */
+.bgrid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:22px 40px}
+.blk{display:flex;flex-direction:column;min-height:0}
+.blk-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex:none;padding-bottom:8px;border-bottom:2px solid var(--text)}
+.blk.live .blk-h{border-bottom-color:var(--accent);animation:lineBlink 1.2s ease-in-out infinite}
+.blk-name{display:flex;align-items:baseline;gap:8px;font-size:17px;font-weight:700;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+.blk-name b{font-size:42px;font-weight:700;line-height:.8;letter-spacing:0;color:var(--text)}
+.blk-st{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--muted);white-space:nowrap}
+.blk-st.hot{color:var(--accent-text)}
+.rows{flex:1;min-height:0;display:grid}
+.r{position:relative;display:grid;grid-template-columns:66px minmax(0,1fr) 128px 64px;align-items:center;gap:16px;border-bottom:1px solid var(--line);min-height:0}
+.r-rank{display:flex;align-items:baseline;gap:2px;padding-left:12px;font-size:30px;font-weight:600;color:var(--dim);white-space:nowrap}
+.r-rank small{font-size:.5em;font-weight:700}
+.r.q .r-rank,.r.jk .r-rank{color:var(--accent-text)}
+.r.q::before{content:"";position:absolute;left:0;top:20%;bottom:20%;width:4px;background:var(--accent)}
+.r-name{min-width:0;font-size:30px;font-weight:700;white-space:nowrap;overflow:hidden}
+.r-blk{margin-right:12px;font-size:.75em;font-weight:600;color:var(--muted)}
+.jk-mark{margin-left:12px;font-size:14px;font-style:normal;font-weight:700;letter-spacing:.06em;vertical-align:.3em;color:var(--accent-text)}
+.res{display:flex;gap:5px}
+.res i{width:38px;height:32px;display:grid;place-items:center;border:1px solid var(--line);font-size:16px;font-style:normal;font-weight:700;color:var(--dim)}
+.res i.w{background:var(--text);border-color:var(--text);color:var(--bg)}
+.res i.d{border-color:var(--muted);color:var(--muted)}
+.res i.live{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-family:"Barlow Condensed",sans-serif;font-size:14px;letter-spacing:.08em;animation:blink 1.2s ease-in-out infinite}
+.res i.p{border-style:dashed}
+.r-pts{font-size:36px;font-weight:600;text-align:right}
+.r.cut{border-bottom:2px solid var(--accent)}
+/* ブロックが多いとき（3段・4段）は詰める */
+.d3 .r-name{font-size:24px} .d3 .r-rank{font-size:24px} .d3 .r-pts{font-size:30px}
+.d3 .res i{width:34px;height:28px;font-size:15px} .d3 .blk-name b{font-size:34px}
+.d4{gap:16px 40px}
+.d4 .r{grid-template-columns:52px minmax(0,1fr) 104px 52px;gap:12px}
+.d4 .r-name{font-size:21px} .d4 .r-rank{padding-left:10px;font-size:21px} .d4 .r-pts{font-size:25px}
+.d4 .res i{width:30px;height:24px;font-size:13px}
+.d4 .blk-h{padding-bottom:4px} .d4 .blk-name{font-size:14px} .d4 .blk-name b{font-size:28px} .d4 .blk-st{font-size:13px}
+.d4 .jk-mark{font-size:12px}
+
+/* ===== 決勝トーナメント ===== */
+.bracket{flex:1;min-height:0;display:flex;flex-direction:column}
+.bk-labels{position:relative;height:30px;flex:none}
+.bk-labels span{position:absolute;top:0;font-size:16px;font-weight:700;letter-spacing:.14em;color:var(--muted)}
+.bk-labels span.cur{color:var(--text)}
+.bk-body{position:relative;flex:1;min-height:0}
+.bk-body>svg{position:absolute;left:0;top:0;overflow:visible}
+.bk-body path{fill:none;stroke:var(--line);stroke-width:2}
+.bk-body path.lit{stroke:var(--text)}
+.bk-body path.live{stroke:var(--accent);stroke-dasharray:6 6;animation:dash 1s linear infinite}
+.bm{position:absolute;transform:translateY(-50%);background:var(--surface)}
+.bm .t{height:var(--row,44px);display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;align-items:center;gap:14px;padding-right:16px;font-size:calc(var(--row,44px) * .48);font-weight:700}
+.bm .t+.t{border-top:1px solid var(--line)}
+.bm .seed{align-self:stretch;display:grid;place-items:center;border-right:1px solid var(--line);font-size:calc(var(--row,44px) * .4);font-weight:600;color:var(--muted)}
+.bm .t.red .seed{box-shadow:inset 5px 0 0 var(--red)}
+.bm .t.blue .seed{box-shadow:inset 5px 0 0 var(--blue)}
+.bm .name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bm .jd{font-size:13px;font-style:normal;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+.bm .score{font-size:calc(var(--row,44px) * .6);font-weight:600}
+.bm .t.lose{color:var(--dim)}
+.bm .t.tbd .name{font-size:.8em;font-weight:500;color:var(--dim)}
+.bk-tag{position:absolute;right:0;bottom:100%;margin-bottom:6px;display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;letter-spacing:.16em;color:var(--accent-text)}
+.bk-no{position:absolute;left:0;bottom:100%;margin-bottom:6px;font-size:16px;font-weight:700;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+.award{position:absolute;transform:translateY(-50%);min-width:0;padding-left:14px;border-left:3px solid var(--accent);font-size:22px;font-weight:900;letter-spacing:.2em}
+.award b{display:block;margin-top:6px;font-size:26px;font-weight:900;letter-spacing:0;white-space:nowrap;overflow:hidden}
+.award.bronze{border-left-color:var(--muted);color:var(--muted)}
+.award.bronze b{color:var(--text)}
+
+/* ===== 優勝者発表（大会の最後に1回だけ） ===== */
+#screen-champion,#screen-idle{place-items:center}
+.ch{display:flex;flex-direction:column;align-items:center;text-align:center}
+.ch-event{max-width:1760px;overflow:hidden;white-space:nowrap;font-size:30px;font-weight:700;letter-spacing:.4em;margin-right:-.4em;color:var(--muted);animation:fade .8s both}
+.ch-label{display:flex;align-items:center;gap:40px;margin-top:44px;font-size:68px;font-weight:900;color:var(--accent-text);animation:fade .8s .2s both}
+.ch-label span{letter-spacing:.5em;margin-right:-.5em}
+.ch-label::before,.ch-label::after{content:"";width:150px;height:2px;background:var(--accent)}
+.ch-name{width:1760px;margin-top:30px;font-size:220px;font-weight:900;line-height:1.1;letter-spacing:.02em;white-space:nowrap;overflow:hidden;animation:rise 1s .45s cubic-bezier(.2,.7,.2,1) both}
+.ch-wait{margin-top:48px;font-size:30px;font-weight:700;color:var(--muted)}
+
+/* ===== 準備中（大会データがまだないとき） ===== */
+.idle-box{text-align:center}
+.idle-box h1{font-size:72px;font-weight:900;letter-spacing:.08em}
+.idle-box p{margin-top:28px;font-size:26px;font-weight:700;line-height:1.7;color:var(--muted)}
+
+.conn{position:absolute;left:48px;bottom:10px;font-size:16px;font-weight:700;color:var(--red)}
+.hint{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 18px;border-radius:6px;background:rgba(20,20,24,.9);color:#eee;font:700 15px "Noto Sans JP","Yu Gothic UI",sans-serif;transition:opacity .6s;pointer-events:none}
+.hint.hide{opacity:0}
+
+@keyframes blink{50%{opacity:.2}}
+@keyframes liveBlink{
+  0%,100%{outline-color:var(--accent);box-shadow:inset 0 0 0 999px var(--accent-tint)}
+  50%{outline-color:transparent;box-shadow:inset 0 0 0 999px transparent}
+}
+@keyframes nextBlink{50%{outline-color:var(--line)}}
+@keyframes frameBlink{50%{border-color:var(--line)}}
+@keyframes lineBlink{50%{border-bottom-color:var(--line)}}
+@keyframes dash{to{stroke-dashoffset:-12}}
+@keyframes fade{from{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(40px)}}
+/* 「視覚効果を減らす」設定のPCでも LIVE / NEXT の点滅は残す（どちらも1秒以上の周期） */
+@media (prefers-reduced-motion:reduce){.ch-event,.ch-label,.ch-name,.bk-body path.live{animation:none}}

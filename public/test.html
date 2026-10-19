@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大会ロジックのテスト</title>
+<link rel="icon" href="data:,">
+<style>
+body{margin:24px;background:#f4f3ef;color:#17171a;font:14px/1.6 "Yu Gothic UI","Meiryo",sans-serif}
+h1{font-size:20px;margin-bottom:8px}
+pre{white-space:pre-wrap;font:13px/1.6 Consolas,"MS Gothic",monospace}
+.ng{color:#b3261e;font-weight:700}
+.ok{color:#1d7a46;font-weight:700}
+</style>
+</head>
+<body>
+<h1>大会ロジックのテスト</h1>
+<p id="summary">実行中…</p>
+<pre id="out"></pre>
+<script type="module">
+import {run} from './js/tournament.test.js';
+const summary = document.getElementById('summary');
+try {
+  const {lines, failed, total} = run();
+  document.getElementById('out').textContent = lines.join('\n');
+  summary.textContent = failed ? `失敗 ${failed} 件 / 全 ${total} 件` : `すべて成功（${total} 件）`;
+  summary.className = failed ? 'ng' : 'ok';
+} catch (e) {
+  summary.textContent = `テストを実行できませんでした: ${e.message}`;
+  summary.className = 'ng';
+}
+</script>
+</body>
+</html>

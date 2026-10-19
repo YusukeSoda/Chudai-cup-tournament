@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第3回 中大杯 画面見本</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<!--
+  画面見本のもと。このファイルを直したら make_mock.py を実行すると index.html ができる。
+  index.html を直接直さないこと（作り直すと消える）。
+-->
+<style>
+:root{--bg:#0b0b0e;--bar:#16161b;--line:#2d2d35;--text:#f1efea;--muted:#9d998f;--accent:#ffd21f;--on-accent:#141414}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:500 13px/1.4 "Noto Sans JP","BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;font-feature-settings:"palt";-webkit-font-smoothing:antialiased}
+button,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+
+/* 上の操作バー */
+.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 16px;background:var(--bar);border-bottom:1px solid var(--line)}
+.bar h1{font-size:15px;font-weight:900;letter-spacing:.04em;white-space:nowrap}
+.bar h1 small{margin-left:8px;font-size:12px;font-weight:700;color:var(--muted)}
+.grp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.grp>.lbl{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{padding:5px 10px;border:none;background:transparent;font-weight:700;white-space:nowrap;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{background:#24242b}
+.seg button.on{background:var(--accent);color:var(--on-accent)}
+.seg button:focus-visible,select:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+select,.btn{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#1f1f25;font-weight:700}
+.btn{cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.note{flex-basis:100%;font-size:12px;color:var(--muted)}
+
+/* 画面を並べる場所 */
+.view{flex:1;min-height:0;display:grid;gap:12px;padding:12px}
+.view.split{grid-template-columns:minmax(360px,2fr) minmax(0,3fr)}
+.view.display,.view.operator{grid-template-columns:minmax(0,1fr)}
+.view.display .pane.op,.view.operator .pane.disp{display:none}
+.pane{min-width:0;min-height:0;display:flex;flex-direction:column;gap:6px}
+.pane .cap{flex:none;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
+.pane iframe{flex:1;width:100%;min-height:0;border:1px solid var(--line);border-radius:8px;background:#000}
+/* 運営画面をスマホの幅で見るとき */
+.pane.op.phone iframe{align-self:center;width:390px;max-width:100%;border:10px solid #2a2a31;border-radius:30px}
+@media (max-width:1000px){
+  .view.split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>第3回 中大杯<small>画面見本</small></h1>
+  <div class="grp"><span class="lbl">見る画面</span><div class="seg" id="modes"></div></div>
+  <div class="grp"><span class="lbl">場面</span><div class="seg" id="scenes"></div></div>
+  <div class="grp"><span class="lbl">台数</span><select id="count" aria-label="出場ロボットの台数"></select></div>
+  <div class="grp" id="disp-ctl"><span class="lbl">プロジェクターの表示</span><div class="seg" id="screens"></div><div class="seg" id="themes"></div><button class="btn" type="button" id="fs">全画面</button></div>
+  <div class="grp" id="op-ctl"><span class="lbl">運営画面の幅</span><div class="seg" id="devices"></div></div>
+  <p class="note">本物と同じプログラムで動く見本です（サーバー不要）。運営画面で押すと表示画面が変わり、場面を選び直すか再読み込みすると元に戻ります。</p>
+</header>
+<main class="view split" id="view">
+  <section class="pane op" id="pane-op"><div class="cap">運営画面（ノートPC・スマホで操作）</div><iframe id="op" title="運営画面"></iframe></section>
+  <section class="pane disp" id="pane-disp"><div class="cap">表示画面（プロジェクターに映す）</div><iframe id="disp" title="表示画面" allow="fullscreen"></iframe></section>
+</main>
+<script>
+/*@@CODE@@*/
+</script>
+<script>
+'use strict';
+const T = __mods.tournament;
+const $ = id => document.getElementById(id);
+
+/* ---------- サーバーの代わり（大会データを持ち、運営画面・表示画面に知らせる） ----------
+   本物の server.py と同じ決まり（rev で古い画面からの上書きを防ぐ・元に戻す・表示の切り替えは戻さない）で動く */
+const store = window.__mockStore = (() => {
+  let rev = 0;
+  let state = null;
+  const epoch = 'mock';
+  const past = [];
+  const listeners = new Set();
+  const doc = extra => JSON.stringify({rev, state, epoch, ...extra});
+  const broadcast = () => {
+    const text = doc();
+    for (const fn of listeners) {
+      setTimeout(() => {
+        try {
+          fn(text);
+        } catch {
+          listeners.delete(fn); // 開き直した画面の古い受け口
+        }
+      }, 0);
+    }
+  };
+  return {
+    snapshot: () => doc(),
+    listen(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    load(next) {
+      state = JSON.parse(JSON.stringify(next));
+      past.length = 0;
+      rev += 1;
+      broadcast();
+    },
+    request(method, url, bodyText) {
+      const body = bodyText ? JSON.parse(bodyText) : null;
+      const ok = () => ({status: 200, text: doc()});
+      if (method === 'GET' && url === '/api/state') return ok();
+      if (method === 'GET' && url === '/api/info') return {status: 200, text: JSON.stringify({pinRequired: false, lan: false, addresses: [], port: 8000})};
+      if (method === 'PUT' && url === '/api/state') {
+        if (!body || !body.state || typeof body.state !== 'object') return {status: 400, text: JSON.stringify({error: '保存する内容がありません'})};
+        if (body.baseRev !== rev) return {status: 409, text: doc()};
+        if (body.history !== false) past.push(state);
+        if (past.length > 200) past.shift();
+        state = body.state;
+        rev += 1;
+        broadcast();
+        return ok();
+      }
+      if (method === 'POST' && url === '/api/undo') {
+        if (!past.length) return {status: 409, text: doc({error: 'これ以上は戻せません'})};
+        const restored = past.pop();
+        state = restored && state ? {...restored, display: state.display} : restored;
+        rev += 1;
+        broadcast();
+        return ok();
+      }
+      return {status: 404, text: JSON.stringify({error: '見つかりません'})};
+    },
+  };
+})();
+
+/* ---------- 見本の大会データ（本物と同じ大会ルール tournament.js で作る） ---------- */
+// [ロボット名, 強さ]。強さは結果を決めるときだけ使う（強い方が勝ちやすい）
+const ROSTER = [
+  ['ガンテツ', 9], ['まめでっぽう', 2], ['アイアンハンマー', 6], ['雷電', 7], ['フジヤマ', 6], ['ちびロボ', 3], ['かわせみ', 4], ['鋼鉄号', 8],
+  ['紅蓮丸', 9], ['ブルーサンダー', 5], ['ドリル王', 7], ['メカ弁慶', 4], ['疾風', 3], ['タイタン', 8], ['モノノフ', 6], ['ミナモト', 5],
+  ['ハヤブサ', 6], ['ゴーレム', 5], ['さくら壱号', 4], ['ダイモン', 7], ['ヤタガラス', 5], ['アトム改', 6], ['ゲンブ', 4], ['ビャッコ', 5],
+  ['スザク', 6], ['セイリュウ', 7], ['クラッシャー', 5], ['ねこぱんち', 3], ['カブトムシ1号', 6], ['ROBO-X', 5], ['鉄壁', 7], ['ハリケーン', 6],
+];
+
+// 同じ台数なら毎回同じ結果になる乱数
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function build(scene, n) {
+  const s = T.act.setRobots(T.emptyState(), ROSTER.slice(0, n).map(([name]) => name));
+  if (scene === 'setup') return s;
+  T.act.startPrelim(s);
+  const strength = id => ROSTER[Number(id.slice(1)) - 1][1];
+  const rand = seeded(n * 7919 + 13);
+  const play = m => {
+    const p = Math.min(0.85, Math.max(0.15, 0.5 + (strength(m.a) - strength(m.b)) * 0.07));
+    return rand() < 0.1 ? 'd' : rand() < p ? 'a' : 'b';
+  };
+  // Aブロックは三すくみにする（3台が同じ成績になり、「じゃんけん」の表示を見せられる）
+  const [x, y, z] = s.blocks[0].robots;
+  const beat = m => {
+    const has = id => m.a === id || m.b === id;
+    const winner = has(x) && has(y) ? x : has(y) && has(z) ? y : has(z) && has(x) ? z : [x, y, z].find(has);
+    return winner === m.a ? 'a' : 'b';
+  };
+  const upto = scene === 'prelim' ? Math.floor(s.prelim.length * 0.75) : s.prelim.length;
+  s.prelim.forEach((m, k) => {
+    if (m.block === 'A') m.result = beat(m);
+    else if (k < upto) m.result = play(m);
+  });
+  if (scene === 'prelim') return s;
+  // じゃんけんは、表示されている順に勝ったことにする
+  for (let guard = 0; guard < 10; guard++) {
+    const pending = T.derive(s).prelim.pending;
+    if (!pending.length) break;
+    for (const p of pending) T.act.setJanken(s, p.key, p.ids.slice(0, p.need));
+  }
+  if (scene === 'ready') {
+    s.display.screen = 'bracket'; // 決勝トーナメントの組み合わせを発表しているところ
+    return s;
+  }
+  T.act.startFinal(s);
+  // a = 赤が1本、b = 青が1本、d = 引き分け
+  const rounds = scene === 'final'
+    ? {qf1: 'aa', qf2: 'bab', qf3: 'ada', qf4: 'b'}
+    : {qf1: 'aa', qf2: 'bab', qf3: 'ada', qf4: 'bab', sf1: 'abda', sf2: 'bb', third: 'aa', final: 'adba'};
+  for (const [id, list] of Object.entries(rounds)) for (const side of list) T.act.addRound(s, id, side);
+  return s;
+}
+
+/* ---------- 操作バー ---------- */
+const MODES = [['split', '並べて表示'], ['display', '表示画面'], ['operator', '運営画面']];
+const SCENES = [['setup', '登録'], ['prelim', '予選の途中'], ['ready', '予選が終わった'], ['final', '決勝の途中'], ['champion', '優勝決定']];
+const SCREENS = [['auto', '自動'], ['entries', '出場ロボット'], ['schedule', '予選 対戦表'], ['standings', '予選 順位表'], ['bracket', '決勝トーナメント'], ['champion', '優勝者発表']];
+const THEMES = [['dark', '暗い会場'], ['light', '明るい会場']];
+const DEVICES = [['pc', 'パソコン'], ['phone', 'スマホ']];
+// 開いたときの画面（# がないとき）：並べて表示・登録の場面・16台・パソコンの幅
+const view = {mode: 'split', scene: 'setup', n: 16, device: 'pc'};
+
+function makeSeg(el, items, onPick) {
+  el.innerHTML = items.map(([key, label]) => `<button type="button" data-key="${key}">${label}</button>`).join('');
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) onPick(b.dataset.key);
+  });
+}
+const mark = (el, key) => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.key === key));
+
+// 見ている画面は URL の # に残す（例: index.html#display/final/20/pc）。そのまま人に送れる
+function readHash() {
+  const [mode, scene, n, device] = decodeURIComponent(location.hash.slice(1)).split('/');
+  if (MODES.some(([k]) => k === mode)) view.mode = mode;
+  if (SCENES.some(([k]) => k === scene)) view.scene = scene;
+  if (Number(n) >= T.MIN_ROBOTS && Number(n) <= T.MAX_ROBOTS) view.n = Number(n);
+  if (DEVICES.some(([k]) => k === device)) view.device = device;
+}
+
+function applyView() {
+  $('view').className = `view ${view.mode}`;
+  $('pane-op').classList.toggle('phone', view.device === 'phone');
+  $('disp-ctl').hidden = view.mode === 'operator';
+  $('op-ctl').hidden = view.mode === 'display';
+  mark($('modes'), view.mode);
+  mark($('scenes'), view.scene);
+  mark($('devices'), view.device);
+  $('count').value = String(view.n);
+  history.replaceState(null, '', `#${view.mode}/${view.scene}/${view.n}/${view.device}`);
+}
+
+function loadScene() {
+  store.load(build(view.scene, view.n));
+  $('op').srcdoc = PAGES.operator; // 運営画面は開き直す（入力の途中などが前の場面のまま残らないように）
+}
+
+// プロジェクターの表示の切り替え（運営画面の「プロジェクターの表示」と同じ）
+function setDisplay(patch) {
+  const cur = JSON.parse(store.snapshot());
+  if (!cur.state) return;
+  const state = {...cur.state, display: {...cur.state.display, ...patch}};
+  store.request('PUT', '/api/state', JSON.stringify({baseRev: cur.rev, state, history: false}));
+}
+
+window.__mock = {
+  // 運営画面の「表示画面を開く」
+  showDisplay() {
+    if (view.mode !== 'operator') return;
+    view.mode = 'split';
+    applyView();
+  },
+};
+
+makeSeg($('modes'), MODES, key => { view.mode = key; applyView(); });
+makeSeg($('scenes'), SCENES, key => { view.scene = key; applyView(); loadScene(); });
+makeSeg($('screens'), SCREENS, key => setDisplay({screen: key}));
+makeSeg($('themes'), THEMES, key => setDisplay({theme: key}));
+makeSeg($('devices'), DEVICES, key => { view.device = key; applyView(); });
+$('count').innerHTML = Array.from({length: T.MAX_ROBOTS - T.MIN_ROBOTS + 1}, (_, k) => `<option value="${k + T.MIN_ROBOTS}">${k + T.MIN_ROBOTS}台</option>`).join('');
+$('count').addEventListener('change', e => { view.n = Number(e.target.value); applyView(); loadScene(); });
+$('fs').addEventListener('click', () => $('disp').requestFullscreen?.().catch(() => {}));
+store.listen(text => {
+  const display = JSON.parse(text).state?.display || {};
+  mark($('screens'), display.screen || 'auto');
+  mark($('themes'), display.theme === 'light' ? 'light' : 'dark');
+});
+
+// 同じタブで # だけ変えたとき（見本のリンクを貼り直したときなど）も、その画面に切り替える
+addEventListener('hashchange', () => {
+  const before = `${view.scene}/${view.n}`;
+  readHash();
+  applyView();
+  if (`${view.scene}/${view.n}` !== before) loadScene();
+});
+
+readHash();
+applyView();
+loadScene();
+$('disp').srcdoc = PAGES.display;
+</script>
+</body>
+</html>
